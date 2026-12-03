@@ -1,0 +1,24 @@
+<div class="container">
+        <h1>Servidores cadastrados</h1>
+        <p class="subtitle">Para cadastrar um novo servidor, clique <a href="/servidor/create">aqui</a></p>
+        <ul class="list">
+            {{#each servidor}}
+                <li class="list-item">
+                    <strong>Nome:</strong> {{nome}}<br>
+                    <strong>Idade:</strong> {{idade}}<br>
+                    <strong>Codigo:</strong> {{codigo}}<br>
+                    <strong>Email:</strong> {{email}}<br>
+
+                    <div class="actions">
+                        <form action="/servidordele/{{id}}?_method=DELETE" method="POST">
+                            <button type="submit">Deletar</button>
+                        </form>
+                         <form action="/servidoredit/{{id}}" method="GET">
+                            <button type="submit">Editar</button>
+                        </form>
+                    </div>
+                </li>
+            {{/each}}
+        </ul>
+           <a class="link" href="/secretaria">Voltar</a>
+    </div>

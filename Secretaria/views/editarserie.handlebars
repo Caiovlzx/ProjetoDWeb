@@ -1,0 +1,13 @@
+<div class="container form-page">
+        <h1>Editar Serie</h1>
+        <form action="/serieedit/{{discente.id}}?_method=PUT" method="POST">
+            <label for="ano">Ano</label>
+            <input type="number" id="ano" name="ano" value="{{serie.ano}}" required>
+
+            <label for="turma">Turma</label>
+            <input type="text" id="turma" name="turma" value="{{serie.turma}}" required>
+
+            <button type="submit">Salvar</button>
+        </form>
+        <a class="link" href="/secretaria">Voltar</a>
+    </div>

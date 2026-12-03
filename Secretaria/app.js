@@ -6,6 +6,11 @@ const { Op } = require('sequelize');
 const Discente = require('./models/discente.models');
 const Solicitacao = require('./models/solicitacao.models');
 const Duvidas = require('./models/duvidas.models');
+const Servidor = require('./models/servidor.models');
+const Serie = require('./models/serie.models');
+const Area = require('./models/area.models');
+
+require('./models/relacionamentos.models');
 
 app.use(express.static('public'));
 app.use(express.urlencoded({ extended: true }));
@@ -313,7 +318,6 @@ app.get('/secretaria/reponderduvidas/:id', async (req, res) => {
     res.status(500).send('Erro ao editar dúvida');
   }
 });
-
 app.put('/secretaria/reponderduvidas/:id', async (req, res) => {
   try {
     const id = req.params.id;
@@ -333,6 +337,221 @@ app.put('/secretaria/reponderduvidas/:id', async (req, res) => {
     res.status(500).send('Erro ao enviar resposta!');
   }
 });
+
+// CRUD Servidor, Responsavel: Caio
+app.get('/servidor/create', async (req, res) => {
+  res.render('cadastrarservidor', { pageTitle: 'Cadastrar Servidor' });
+});
+app.post('/servidor/create', async (req, res) => {
+   try{
+    const { nome, idade, email, codigo} = req.body;
+    await Servidor.create({ nome, idade, email, codigo});
+    res.redirect('/listarservidor');
+   } catch (erro) {
+    console.error('Erro ao criar Servidor:', erro);
+    res.status(500).send('Erro ao criar Servidor');
+   }
+});
+
+app.get('/listarservidor', async (req, res) => {
+  try {
+    const servidor = await Servidor.findAll({raw: true});
+    res.render('listarservidor', { servidor, pageTitle: 'Lista de servidor cadastrados' });
+  } catch (erro) {
+    console.error('Erro ao listar Servidor:', erro);
+    res.status(500).send('Erro ao carregar Servidor');
+  }
+});
+
+app.get(
+    '/servidoredit/:id', async (req, res) =>{
+      try {
+        const id = req.params.id;
+        const servidor = await Servidor.findByPk(id, {raw:true});
+
+        res.render('editarservidor', { servidor, pageTitle: 'Editar Servidor' });
+    } catch (erro) {
+        console.error('Erro ao atualizar Servidor:', erro);
+        res.status(500).send('Erro ao atualizar Servidor');
+    }
+});
+app.put(
+    '/servidoredit/:id', async(req, res) => {
+      try {
+        const id = req.params.id;
+        const nome = req.body.nome;
+        const idade = req.body.idade;
+        const codigo = req.body.codigo;
+        const email = req.body.email;
+
+        const servidor = await Servidor.findByPk(id);
+
+        servidor.nome = nome;
+        servidor.idade = idade;
+        servidor.codigo = codigo;
+        servidor.email = email;
+        await servidor.save();
+
+        res.redirect('/listarservidor');
+    } catch (erro) {
+        console.error('Erro ao atualizar Servidor:', erro);
+        res.status(500).send('Erro ao atualizar Servidor');
+    }}
+);
+
+app.delete('/servidordele/:id', async(req,res) =>{
+  try {
+    const id = req.params.id;
+    const servidor = await Servidor.findByPk(id);
+    servidor.destroy()
+    res.redirect('/secretaria')
+    } catch (erro) {
+      console.error('Erro ao deletar Servidor:', erro);
+      res.status(500).send('Erro ao deletar Servidor');
+  }}
+);
+
+
+// CRUD Serie, Responsavel: Caio
+app.get('/serie/create', async (req, res) => {
+  res.render('cadastrarserie', { pageTitle: 'Cadastrar serie' });
+});
+app.post('/serie/create', async (req, res) => {
+   try{
+    const { ano, turma } = req.body;
+    await Serie.create({ ano, turma});
+    res.redirect('/listarserie');
+   } catch (erro) {
+    console.error('Erro ao criar Serie:', erro);
+    res.status(500).send('Erro ao criar Serie');
+   }
+});
+
+app.get('/listarserie', async (req, res) => {
+  try {
+    const Serie = await Serie.findAll({raw: true});
+    res.render('listarserie', { servidor, pageTitle: 'Lista de serie cadastradas' });
+  } catch (erro) {
+    console.error('Erro ao listar Serie:', erro);
+    res.status(500).send('Erro ao carregar Serie');
+  }
+});
+
+app.get(
+    '/serieedit/:id', async (req, res) =>{
+      try {
+        const id = req.params.id;
+        const serie = await Serie.findByPk(id, {raw:true});
+
+        res.render('editarserie', { serie, pageTitle: 'Editar Servidor' });
+    } catch (erro) {
+        console.error('Erro ao atualizar Serie:', erro);
+        res.status(500).send('Erro ao atualizar Serie');
+    }
+});
+app.put(
+    '/serieedit/:id', async(req, res) => {
+      try {
+        const id = req.params.id;
+        const ano = req.body.ano;
+        const turma = req.body.turma;
+
+
+        const serie = await Serie.findByPk(id);
+
+        serie.ano = ano;
+        serie.turma = turma;
+
+        await serie.save();
+
+        res.redirect('/listarserie');
+    } catch (erro) {
+        console.error('Erro ao atualizar Serie:', erro);
+        res.status(500).send('Erro ao atualizar Serie');
+    }}
+);
+
+app.delete('/seriedele/:id', async(req,res) =>{
+  try {
+    const id = req.params.id;
+    const serie = await Serie.findByPk(id);
+    serie.destroy()
+    res.redirect('/secretaria')
+    } catch (erro) {
+      console.error('Erro ao deletar Serie:', erro);
+      res.status(500).send('Erro ao deletar Serie');
+  }}
+);
+
+
+// CRUD Area, Responsavel: Caio
+app.get('/area/create', async (req, res) => {
+  res.render('cadastrararea', { pageTitle: 'Cadastrar area' });
+});
+app.post('/area/create', async (req, res) => {
+   try{
+    const { nome } = req.body;
+    await Area.create({ nome });
+    res.redirect('/listararea');
+   } catch (erro) {
+    console.error('Erro ao criar Area:', erro);
+    res.status(500).send('Erro ao criar Area');
+   }
+});
+
+app.get('/listararea', async (req, res) => {
+  try {
+    const Area = await Area.findAll({raw: true});
+    res.render('listararea', { area, pageTitle: 'Lista de area cadastradas' });
+  } catch (erro) {
+    console.error('Erro ao listar Area:', erro);
+    res.status(500).send('Erro ao carregar Area');
+  }
+});
+
+app.get(
+    '/areaedit/:id', async (req, res) =>{
+      try {
+        const id = req.params.id;
+        const area = await Area.findByPk(id, {raw:true});
+
+        res.render('editararea', { area, pageTitle: 'Editar Area' });
+    } catch (erro) {
+        console.error('Erro ao atualizar Area:', erro);
+        res.status(500).send('Erro ao atualizar Area');
+    }
+});
+app.put(
+    '/areaedit/:id', async(req, res) => {
+      try {
+        const id = req.params.id;
+        const nome = req.body.nome;
+
+
+        const area = await Area.findByPk(id);
+
+        area.nome = nome;
+
+        await area.save();
+
+        res.redirect('/listararea');
+    } catch (erro) {
+        console.error('Erro ao atualizar Area:', erro);
+        res.status(500).send('Erro ao atualizar Area');
+    }}
+);
+
+app.delete('/areadele/:id', async(req,res) =>{
+  try {
+    const id = req.params.id;
+    const area = await Area.findByPk(id);
+    area.destroy()
+    res.redirect('/secretaria')
+    } catch (erro) {
+      console.error('Erro ao deletar Area:', erro);
+      res.status(500).send('Erro ao deletar Area');
+  }}
+);
 
 async function conectarBD() {
   try {

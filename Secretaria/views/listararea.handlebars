@@ -1,0 +1,21 @@
+<div class="container">
+        <h1>Areas cadastradas</h1>
+        <p class="subtitle">Para cadastrar uma nova area, clique <a href="/serie/create">aqui</a></p>
+        <ul class="list">
+            {{#each area}}
+                <li class="list-item">
+                    <strong>Nome:</strong> {{nome}}<br>
+
+                    <div class="actions">
+                        <form action="/areadele/{{id}}?_method=DELETE" method="POST">
+                            <button type="submit">Deletar</button>
+                        </form>
+                         <form action="/areaedit/{{id}}" method="GET">
+                            <button type="submit">Editar</button>
+                        </form>
+                    </div>
+                </li>
+            {{/each}}
+        </ul>
+           <a class="link" href="/secretaria">Voltar</a>
+    </div>

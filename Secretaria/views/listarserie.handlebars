@@ -1,0 +1,22 @@
+<div class="container">
+        <h1>Series cadastradas</h1>
+        <p class="subtitle">Para cadastrar uma nova serie, clique <a href="/serie/create">aqui</a></p>
+        <ul class="list">
+            {{#each serie}}
+                <li class="list-item">
+                    <strong>Ano:</strong> {{ano}}<br>
+                    <strong>Turma:</strong> {{turma}}<br>
+
+                    <div class="actions">
+                        <form action="/seriedele/{{id}}?_method=DELETE" method="POST">
+                            <button type="submit">Deletar</button>
+                        </form>
+                         <form action="/serieedit/{{id}}" method="GET">
+                            <button type="submit">Editar</button>
+                        </form>
+                    </div>
+                </li>
+            {{/each}}
+        </ul>
+           <a class="link" href="/secretaria">Voltar</a>
+    </div>

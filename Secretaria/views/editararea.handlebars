@@ -1,0 +1,10 @@
+<div class="container form-page">
+        <h1>Editar Area</h1>
+        <form action="/areaedit/{{area.id}}?_method=PUT" method="POST">
+            <label for="nome">Nome</label>
+            <input type="text" id="nome" name="nome" value="{{area.nome}}" required>
+
+            <button type="submit">Salvar</button>
+        </form>
+        <a class="link" href="/secretaria">Voltar</a>
+    </div>
