@@ -1,8 +1,11 @@
+require('dotenv').config();
+
 const express = require('express');
 const exphbs = require('express-handlebars');
 const sequelize = require('./config/bd');
 const app = express();
 const { Op } = require('sequelize');
+const bcrypt = require('bcrypt');
 const Discente = require('./models/discente.models');
 const Solicitacao = require('./models/solicitacao.models');
 const Duvidas = require('./models/duvidas.models');
@@ -12,31 +15,58 @@ const Area = require('./models/area.models');
 
 require('./models/relacionamentos.models');
 
+const methodOverride = require('method-override');
+const session = require('express-session');
+const sessionStore = require('./config/bdSessao');
+const passport = require('./config/passport');
+
 app.use(express.static('public'));
+app.use(methodOverride('_method'));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());  
+app.use(express.json());
 
 app.engine('handlebars', exphbs.engine({
-  defaultLayout: 'main',
-  helpers: {
-    if_eq: function (a, b, opts) {
-      return String(a).toLowerCase() === String(b).toLowerCase()
-        ? opts.fn(this)
-        : opts.inverse(this);
+    defaultLayout: false,
+    helpers: {
+        eq: function (v1, v2) {
+            return v1 == v2;
+        },
+        if_eq: function (a, b, opts) {
+            return String(a).toLowerCase() === String(b).toLowerCase()
+                ? opts.fn(this)
+                : opts.inverse(this);
+        }
     }
-  }
 }));
 app.set('view engine', 'handlebars');
 
-const methodOverride = require('method-override');
-app.use(methodOverride('_method'));
+app.use(session({
+    name: 'sid',
+    store: sessionStore,
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        maxAge: 1000 * 60 * 60 * 24,
+        sameSite: 'lax'
+    }
+}));
+
+app.use(passport.initialize());
+app.use(passport.session());
+
+
+app.use((req, res, next) => {
+    res.locals.usuario = req.user || null;
+    next();
+});
+
+app.use('/', require('./routes/auth'));
+app.use('/', require('./routes/index'));
 
 app.get('/', (req, res) => {
   res.render('home', { pageTitle: 'Sistema de controle de atendimento na secretaria' });
-});
-
-app.get('/discente', (req, res) => {
-  res.render('discente', { pageTitle: 'Página de Discente' });
 });
 
 app.get('/secretaria', (req, res) => {
@@ -49,8 +79,9 @@ app.get('/discente/create', async (req, res) => {
 });
 app.post('/discente/create', async (req, res) => {
    try{
-    const { nome, idade, email, matricula, curso } = req.body;
-    await Discente.create({ nome, idade, email, matricula, curso });
+    const { nome, idade, email, matricula, curso, senha } = req.body;
+    const senhaHash = await bcrypt.hash(senha, 10);
+    await Discente.create({ nome, idade, email, matricula, curso, senha: senhaHash });
     res.redirect('/listardiscentes');
    } catch (erro) {
     console.error('Erro ao criar Discente:', erro);
@@ -89,6 +120,7 @@ app.put(
         const matricula = req.body.matricula;
         const email = req.body.email;
         const curso = req.body.curso;
+        const senha = req.body.senha;
 
         const discente = await Discente.findByPk(id);
 
@@ -97,6 +129,9 @@ app.put(
         discente.matricula = matricula;
         discente.email = email;
         discente.curso = curso;
+        if (senha) {
+          discente.senha = await bcrypt.hash(senha, 10);
+        }
         await discente.save();
 
         res.redirect('/listardiscentes');
@@ -121,15 +156,6 @@ app.delete('/discentedele/:id', async(req,res) =>{
 
 
 //CRUD Solicitações, responsável: Miguel Félix
-app.get('/discente/criaslc', async (req, res) => {
-  res.render('criarsolicitacoes', { pageTitle: 'Criar solicitações' });
-});
-app.post('/discente/criaslc', async (req, res) => {
-    const { discente, matricula, titulo, causa } = req.body;
-    await Solicitacao.create({ discente, matricula, titulo, causa });
-    res.redirect('/discente/listarslc');
-});
-
 app.get('/secretaria/listarslc', async (req, res) => {
   try {
     const soli = await Solicitacao.findAll({where: {resolvido: false}, raw: true});
@@ -168,84 +194,7 @@ app.put('/solicitacao/reject/:id', async (req, res) => {
     res.status(500).send('Erro ao rejeitar solicitação');
   }
 });
-app.get('/discente/listarslc', async (req, res) => {
-  try {
-    const soli = await Solicitacao.findAll({raw: true});
-    res.render('listasolicitacoes2', { soli, pageTitle: 'Lista de solicitações' });
-  } catch (erro) {
-    console.error('Erro ao listar solicitações:', erro);
-    res.status(500).send('Erro ao carregar solicitações');
-  }
-});
-
-app.get('/slcedit/:id', async (req, res) =>{
-      try {
-        const id = req.params.id;
-        const slc = await Solicitacao.findByPk(id, {raw:true});
-
-        res.render('editarsolicitacao', { slc, pageTitle: 'Editar Solicitação' });
-    } catch (erro) {
-        console.error('Erro ao editar solicitacao:', erro);
-        res.status(500).send('Erro ao editar solicitacao');
-    }
-});
-app.put(
-    '/slcedit/:id', async(req, res) => {
-      try {
-        const id = req.params.id;
-        const discente = req.body.discente;
-        const matricula = req.body.matricula;
-        const titulo = req.body.titulo;
-        const causa = req.body.causa;
-
-        const slc = await Solicitacao.findByPk(id);
-
-        slc.discente = discente;
-        slc.titulo = titulo;
-        slc.matricula = matricula;
-        slc.causa = causa;
-        await slc.save();
-
-        res.redirect('/discente/listarslc');
-    } catch (erro) {
-        console.error('Erro ao editar solicitacao:', erro);
-        res.status(500).send('Erro ao atualizar a solicitação!');
-    }}
-);
-
-app.delete('/solitedele/:id', async(req,res) =>{
-  try {
-    const id = req.params.id;
-    const soli = await Solicitacao.findByPk(id);
-    soli.destroy()
-    res.redirect('/discente/listarslc')
-    } catch (erro) {
-      console.error('Erro ao deletar solicitacao:', erro);
-      res.status(500).send('Erro ao deletar solicitacao');
-  }}
-);
-
-
-
 //CRUD Dúvidas, responsável: João Vitor
-app.get('/discente/criarduvida', async (req, res) => {
-  res.render('cadastrarduvidas', { pageTitle: 'Enviar dúvidas' });
-});
-app.post('/discente/criarduvida', async (req, res) => {
-    const { nome, duvida } = req.body;
-    await Duvidas.create({ nome, duvida });
-    res.redirect('/discente/listarduvidas2');
-});
-
-app.get('/discente/listarduvidas2', async (req, res) => {
-  try {
-    const duvidas = await Duvidas.findAll({raw: true});
-    res.render('listarduvidas2', { duvidas, pageTitle: 'Minhas dúvidas' });
-  } catch (erro) {
-    console.error('Erro ao listar dúvidas:', erro);
-    res.status(500).send('Erro ao carregar dúvidas');
-  }}
-);
 app.get('/secretaria/listarduvidas', async (req, res) => {
   try {
     const duvidas = await Duvidas.findAll({
@@ -259,51 +208,6 @@ app.get('/secretaria/listarduvidas', async (req, res) => {
   } catch (erro) {
     console.error('Erro ao listar dúvidas:', erro);
     res.status(500).send('Erro ao carregar dúvidas');
-  }
-});
-
-app.get('/duvidaedit/:id', async (req, res) =>{
-      try {
-        const id = req.params.id;
-        const dvd = await Duvidas.findByPk(id, {raw:true});
-
-        res.render('editarduvida', { dvd, pageTitle: 'Edição de dúvidas' });
-    } catch (erro) {
-        console.error('Erro ao editar dúvida:', erro);
-        res.status(500).send('Erro ao editar dúvida');
-    }
-});
-app.put(
-    '/duvidaedit/:id', async(req, res) => {
-      try {
-        const id = req.params.id;
-        const nome = req.body.nome;
-        const duvida = req.body.duvida;
-
-        const dvd = await Duvidas.findByPk(id);
-        if (!dvd) return res.status(404).send('Dúvida não encontrada');
-
-        dvd.nome = nome;
-        dvd.duvida = duvida;
-        await dvd.save();
-
-        res.redirect('/discente/listarduvidas2');
-    } catch (erro) {
-        console.error('Erro ao editar dúvida:', erro);
-        res.status(500).send('Erro ao atualizar a dúvida!');
-    }}
-);
-
-app.delete('/duvidadele/:id', async (req, res) => {
-  try {
-    const id = req.params.id;
-    const dv = await Duvidas.findByPk(id);
-    if (!dv) return res.status(404).send('Dúvida não encontrada');
-    await dv.destroy();
-    res.redirect('/discente/listarduvidas2');
-  } catch (erro) {
-    console.error('Erro ao deletar a dúvida:', erro);
-    res.status(500).send('Erro ao deletar a dúvida');
   }
 });
 
@@ -429,8 +333,8 @@ app.post('/serie/create', async (req, res) => {
 
 app.get('/listarserie', async (req, res) => {
   try {
-    const Serie = await Serie.findAll({raw: true});
-    res.render('listarserie', { servidor, pageTitle: 'Lista de serie cadastradas' });
+    const series = await Serie.findAll({raw: true});
+    res.render('listarserie', { serie: series, pageTitle: 'Lista de series cadastradas' });
   } catch (erro) {
     console.error('Erro ao listar Serie:', erro);
     res.status(500).send('Erro ao carregar Serie');
@@ -501,8 +405,8 @@ app.post('/area/create', async (req, res) => {
 
 app.get('/listararea', async (req, res) => {
   try {
-    const Area = await Area.findAll({raw: true});
-    res.render('listararea', { area, pageTitle: 'Lista de area cadastradas' });
+    const areas = await Area.findAll({raw: true});
+    res.render('listararea', { area: areas, pageTitle: 'Lista de areas cadastradas' });
   } catch (erro) {
     console.error('Erro ao listar Area:', erro);
     res.status(500).send('Erro ao carregar Area');
@@ -555,7 +459,7 @@ app.delete('/areadele/:id', async(req,res) =>{
 
 async function conectarBD() {
   try {
-    await sequelize.sync({ alter: true });
+    await sequelize.sync();
     console.log('Conexão com o banco de dados estabelecida com sucesso!');
   } catch (erro) {
     console.error('Erro ao conectar:', erro);

@@ -19,7 +19,11 @@ const Discente = sequelize.define(
         },
         curso: {
             type: DataTypes.STRING,
-        }
+        },
+        senha: {
+            type: DataTypes.STRING,
+            allowNull: false,
+        },
     },
     {
         tableName: 'Discentes',
