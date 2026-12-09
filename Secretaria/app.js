@@ -12,6 +12,7 @@ const Duvidas = require('./models/duvidas.models');
 const Servidor = require('./models/servidor.models');
 const Serie = require('./models/serie.models');
 const Area = require('./models/area.models');
+const CarteiraEstudantil = require('./models/carteiraestudantil.models');
 
 require('./models/relacionamentos.models');
 
@@ -19,6 +20,7 @@ const methodOverride = require('method-override');
 const session = require('express-session');
 const sessionStore = require('./config/bdSessao');
 const passport = require('./config/passport');
+const { servidorAutenticado } = require('./middlewares/auth');
 
 app.use(express.static('public'));
 app.use(methodOverride('_method'));
@@ -26,7 +28,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
 app.engine('handlebars', exphbs.engine({
-    defaultLayout: false,
+    defaultLayout: 'main',
     helpers: {
         eq: function (v1, v2) {
             return v1 == v2;
@@ -65,6 +67,30 @@ app.use((req, res, next) => {
 app.use('/', require('./routes/auth'));
 app.use('/', require('./routes/index'));
 
+app.use([
+  '/secretaria',
+  '/listardiscentes',
+  '/discente/create',
+  '/discenteedit',
+  '/discentedele',
+  '/servidor',
+  '/listarservidor',
+  '/servidoredit',
+  '/servidordele',
+  '/serie',
+  '/listarserie',
+  '/serieedit',
+  '/seriedele',
+  '/area',
+  '/listararea',
+  '/areaedit',
+  '/areadele',
+  '/cartest',
+  '/listarcartest',
+  '/cartestedit',
+  '/cartestdele'
+], servidorAutenticado);
+
 app.get('/', (req, res) => {
   res.render('home', { pageTitle: 'Sistema de controle de atendimento na secretaria' });
 });
@@ -73,7 +99,7 @@ app.get('/secretaria', (req, res) => {
   res.render('secretaria', { pageTitle: 'Página da Secretaria' });
 });
 
-// CRUD Discentes, responsável: Caio Roberto
+// CRUD Discentes
 app.get('/discente/create', async (req, res) => {
   res.render('cadastrardiscente', { pageTitle: 'Cadastrar Discente' });
 });
@@ -145,8 +171,9 @@ app.delete('/discentedele/:id', async(req,res) =>{
   try {
     const id = req.params.id;
     const discente = await Discente.findByPk(id);
-    discente.destroy()
-    res.redirect('/secretaria')
+    if (!discente) return res.status(404).send('Discente não encontrado');
+    await discente.destroy();
+    res.redirect('/listardiscentes')
     } catch (erro) {
       console.error('Erro ao deletar Discente:', erro);
       res.status(500).send('Erro ao deletar Discente');
@@ -155,7 +182,7 @@ app.delete('/discentedele/:id', async(req,res) =>{
 
 
 
-//CRUD Solicitações, responsável: Miguel Félix
+//CRUD Solicitações
 app.get('/secretaria/listarslc', async (req, res) => {
   try {
     const soli = await Solicitacao.findAll({where: {resolvido: false}, raw: true});
@@ -194,14 +221,15 @@ app.put('/solicitacao/reject/:id', async (req, res) => {
     res.status(500).send('Erro ao rejeitar solicitação');
   }
 });
-//CRUD Dúvidas, responsável: João Vitor
+//CRUD Dúvidas
 app.get('/secretaria/listarduvidas', async (req, res) => {
   try {
     const duvidas = await Duvidas.findAll({
       where: {
         status: {
-          [Op.or]: ['pendente', 'Pendente']
-        }},
+          [Op.in]: ['pendente', 'Pendente']
+        }
+      },
       raw: true
     });
     res.render('listarduvidas', { duvidas, pageTitle: 'Lista de dúvidas pendentes' });
@@ -242,14 +270,15 @@ app.put('/secretaria/reponderduvidas/:id', async (req, res) => {
   }
 });
 
-// CRUD Servidor, Responsavel: Caio
+// CRUD Servidor
 app.get('/servidor/create', async (req, res) => {
   res.render('cadastrarservidor', { pageTitle: 'Cadastrar Servidor' });
 });
 app.post('/servidor/create', async (req, res) => {
    try{
-    const { nome, idade, email, codigo} = req.body;
-    await Servidor.create({ nome, idade, email, codigo});
+    const { nome, idade, email, codigo, senha } = req.body;
+    const senhaHash = await bcrypt.hash(senha, 10);
+    await Servidor.create({ nome, idade, email, codigo, senha: senhaHash });
     res.redirect('/listarservidor');
    } catch (erro) {
     console.error('Erro ao criar Servidor:', erro);
@@ -287,6 +316,7 @@ app.put(
         const idade = req.body.idade;
         const codigo = req.body.codigo;
         const email = req.body.email;
+        const senha = req.body.senha;
 
         const servidor = await Servidor.findByPk(id);
 
@@ -294,6 +324,9 @@ app.put(
         servidor.idade = idade;
         servidor.codigo = codigo;
         servidor.email = email;
+        if (senha) {
+          servidor.senha = await bcrypt.hash(senha, 10);
+        }
         await servidor.save();
 
         res.redirect('/listarservidor');
@@ -307,8 +340,9 @@ app.delete('/servidordele/:id', async(req,res) =>{
   try {
     const id = req.params.id;
     const servidor = await Servidor.findByPk(id);
-    servidor.destroy()
-    res.redirect('/secretaria')
+    if (!servidor) return res.status(404).send('Servidor não encontrado');
+    await servidor.destroy();
+    res.redirect('/listarservidor')
     } catch (erro) {
       console.error('Erro ao deletar Servidor:', erro);
       res.status(500).send('Erro ao deletar Servidor');
@@ -316,7 +350,7 @@ app.delete('/servidordele/:id', async(req,res) =>{
 );
 
 
-// CRUD Serie, Responsavel: Caio
+// CRUD Serie
 app.get('/serie/create', async (req, res) => {
   res.render('cadastrarserie', { pageTitle: 'Cadastrar serie' });
 });
@@ -379,8 +413,9 @@ app.delete('/seriedele/:id', async(req,res) =>{
   try {
     const id = req.params.id;
     const serie = await Serie.findByPk(id);
-    serie.destroy()
-    res.redirect('/secretaria')
+    if (!serie) return res.status(404).send('Série não encontrada');
+    await serie.destroy();
+    res.redirect('/listarserie')
     } catch (erro) {
       console.error('Erro ao deletar Serie:', erro);
       res.status(500).send('Erro ao deletar Serie');
@@ -449,11 +484,94 @@ app.delete('/areadele/:id', async(req,res) =>{
   try {
     const id = req.params.id;
     const area = await Area.findByPk(id);
-    area.destroy()
-    res.redirect('/secretaria')
+    if (!area) return res.status(404).send('Área não encontrada');
+    await area.destroy();
+    res.redirect('/listararea')
     } catch (erro) {
       console.error('Erro ao deletar Area:', erro);
       res.status(500).send('Erro ao deletar Area');
+  }}
+);
+
+// CRUD carteiraEstudantil
+app.get('/cartest/create', async (req, res) => {
+  try {
+    const discentes = await Discente.findAll({ attributes: ['id', 'nome', 'matricula'], raw: true });
+    res.render('cadastrarcartest', { discentes, pageTitle: 'Cadastrar carteira estudantil' });
+  } catch (erro) {
+    console.error('Erro ao carregar discentes para carteira:', erro);
+    res.status(500).send('Erro ao carregar discentes');
+  }
+});
+app.post('/cartest/create', async (req, res) => {
+   try{
+    const { numeroDeSerie, anoDeEmissao, discenteId } = req.body;
+    await CarteiraEstudantil.create({ numeroDeSerie, anoDeEmissao, discenteId });
+    res.redirect('/secretaria');
+   } catch (erro) {
+    console.error('Erro ao criar carteira estudantil:', erro);
+    res.status(500).send('Erro ao criar carteira estudantil');
+   }
+});
+
+app.get('/listarcartest', async (req, res) => {
+  try {
+    const carteiras = await CarteiraEstudantil.findAll({raw: true});
+    res.render('listarcartest', { carteira: carteiras, pageTitle: 'Lista de carteiras estudantis cadastradas' });
+  } catch (erro) {
+    console.error('Erro ao listar carteira estudantil:', erro);
+    res.status(500).send('Erro ao carregar carteira estudantil');
+  }
+});
+
+app.get(
+    '/cartestedit/:id', async (req, res) =>{
+      try {
+        const id = req.params.id;
+        const carteira = await CarteiraEstudantil.findByPk(id, {raw:true});
+        if (!carteira) return res.status(404).send('Carteira estudantil não encontrada');
+        const discentes = await Discente.findAll({ attributes: ['id', 'nome', 'matricula'], raw: true });
+
+        res.render('editarcartest', { carteira, discentes, pageTitle: 'Editar carteira estudantil' });
+    } catch (erro) {
+        console.error('Erro ao atualizar carteira estudantil:', erro);
+        res.status(500).send('Erro ao atualizar carteira estudantil');
+    }
+});
+app.put(
+    '/cartestedit/:id', async(req, res) => {
+      try {
+        const id = req.params.id;
+        const numeroDeSerie = req.body.numeroDeSerie;
+        const anoDeEmissao = req.body.anoDeEmissao;
+        const discenteId = req.body.discenteId;
+
+        const carteira = await CarteiraEstudantil.findByPk(id);
+        if (!carteira) return res.status(404).send('Carteira estudantil não encontrada');
+
+        carteira.numeroDeSerie = numeroDeSerie;
+        carteira.anoDeEmissao = anoDeEmissao;
+        carteira.discenteId = discenteId;
+
+        await carteira.save();
+
+        res.redirect('/listarcartest');
+    } catch (erro) {
+        console.error('Erro ao atualizar carteira estudantil:', erro);
+        res.status(500).send('Erro ao atualizar carteira estudantil');
+    }}
+);
+
+app.delete('/cartestdele/:id', async(req,res) =>{
+  try {
+    const id = req.params.id;
+    const carteiraestudantil = await CarteiraEstudantil.findByPk(id);
+    if (!carteiraestudantil) return res.status(404).send('Carteira estudantil não encontrada');
+    await carteiraestudantil.destroy();
+    res.redirect('/secretaria')
+    } catch (erro) {
+      console.error('Erro ao deletar carteira estudantil:', erro);
+      res.status(500).send('Erro ao deletar carteira estudantil');
   }}
 );
 

@@ -8,12 +8,15 @@
             <input type="number" id="idade" name="idade" value="{{servidor.idade}}" required>
 
             <label for="codigo">Codigo</label>
-            <input type="text" id="codigo" name="codigo" value="{{servidor.matricula}}" required>
+            <input type="text" id="codigo" name="codigo" value="{{servidor.codigo}}" required>
 
             <label for="email">Email</label>
             <input type="email" id="email" name="email" value="{{servidor.email}}" required>
 
+            <label for="senha">Nova senha</label>
+            <input type="password" id="senha" name="senha" minlength="6" placeholder="Deixe em branco para manter">
+
             <button type="submit">Salvar</button>
         </form>
-        <a class="link" href="/secretaria">Voltar</a>
+        <a class="link" href="/listarservidor">Voltar</a>
     </div>

@@ -6,6 +6,7 @@ const Servidor = require('./servidor.models');
 const Solicitacao = require('./solicitacao.models');
 const Serie = require('./serie.models');
 const Area = require('./area.models');
+const CarteiraEstudantil = require('./carteiraestudantil.models');
 
 // 1-N
 Discente.hasMany(Duvidas, {
@@ -16,6 +17,18 @@ Discente.hasMany(Duvidas, {
 Duvidas.belongsTo(Discente, {
   foreignKey: 'discenteId',
   as: 'discente'
+});
+
+Discente.hasMany(Solicitacao, {
+  foreignKey: 'discenteId',
+  as: 'solicitacoes',
+  onDelete: 'CASCADE'
+});
+
+Solicitacao.belongsTo(Discente, {
+  foreignKey: 'discenteId',
+  as: 'discenteCadastro',
+  onDelete: 'CASCADE'
 });
 
 // N-N
@@ -31,5 +44,13 @@ Area.belongsToMany(Servidor, {
   as: 'servidores'
 });
 
+// 1-1
+Discente.hasOne(CarteiraEstudantil, {
+  foreignKey: 'discenteId',
+  as: 'carteiraEstudantil'
+});
 
-//1-1
+CarteiraEstudantil.belongsTo(Discente, {
+  foreignKey: 'discenteId',
+  as: 'discente'
+});

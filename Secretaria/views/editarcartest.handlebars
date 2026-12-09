@@ -1,0 +1,20 @@
+<div class="container form-page">
+    <h1>Editar Carteira Estudantil</h1>
+    <form action="/cartestedit/{{carteira.id}}?_method=PUT" method="POST">
+        <label for="numeroDeSerie">Número de série</label>
+        <input type="text" id="numeroDeSerie" name="numeroDeSerie" value="{{carteira.numeroDeSerie}}" required>
+
+        <label for="anoDeEmissao">Ano de emissão</label>
+        <input type="number" id="anoDeEmissao" name="anoDeEmissao" value="{{carteira.anoDeEmissao}}" min="1900" required>
+
+        <label for="discenteId">Discente</label>
+        <select id="discenteId" name="discenteId" required>
+            {{#each discentes}}
+                <option value="{{id}}" {{#if_eq id ../carteira.discenteId}}selected{{/if_eq}}>{{nome}} - {{matricula}}</option>
+            {{/each}}
+        </select>
+
+        <button type="submit">Salvar</button>
+    </form>
+    <a class="link" href="/listarcartest">Voltar</a>
+</div>

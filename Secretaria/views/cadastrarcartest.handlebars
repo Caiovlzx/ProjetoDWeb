@@ -1,0 +1,21 @@
+<div class="container form-page">
+        <h1>Cadastrar Carteira Estudantil</h1>
+        <form action="/cartest/create" method="POST">
+            <label for="numeroDeSerie">Número de série</label>
+            <input type="text" id="numeroDeSerie" name="numeroDeSerie" required>
+
+            <label for="anoDeEmissao">Ano de emissão</label>
+            <input type="number" id="anoDeEmissao" name="anoDeEmissao" min="1900" required>
+
+            <label for="discenteId">Discente</label>
+            <select id="discenteId" name="discenteId" required>
+                <option value="">Selecione um discente</option>
+                {{#each discentes}}
+                    <option value="{{id}}">{{nome}} - {{matricula}}</option>
+                {{/each}}
+            </select>
+
+            <button type="submit">Salvar</button>
+        </form>
+        <a class="link" href="/listarcartest">Voltar</a>
+    </div>

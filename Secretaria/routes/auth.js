@@ -11,23 +11,23 @@ router.get('/login', naoAutenticado, (req, res) => {
 router.post('/login', (req, res, next) => {
     passport.authenticate(
         'local',
-        (erro, discente) => {
+        (erro, usuario) => {
             if (erro) {
                 return next(erro);
             }
 
-            if (!discente) {
+            if (!usuario) {
                 return res.render('logindiscente', {
-                    erro: 'Matrícula ou senha inválidos'
+                    erro: 'Matrícula/código ou senha inválidos'
                 });
             }
 
-            req.login(discente, (erro) => {
+            req.login(usuario, (erro) => {
                 if (erro) {
                     return next(erro);
                 }
 
-                return res.redirect('/discente');
+                return res.redirect(usuario.tipo === 'servidor' ? '/secretaria' : '/discente');
             });
         }
     )(req, res, next);

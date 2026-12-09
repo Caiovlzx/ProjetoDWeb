@@ -17,6 +17,10 @@ const Servidor = sequelize.define(
         email: {
             type: DataTypes.STRING,
         },
+        senha: {
+            type: DataTypes.STRING,
+            allowNull: true,
+        },
     },
     {
         tableName: 'Servidor',

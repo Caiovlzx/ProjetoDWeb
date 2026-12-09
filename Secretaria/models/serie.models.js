@@ -5,7 +5,7 @@ const Serie = sequelize.define(
     'Serie',
     {
         ano: {
-            type: DataTypes.NUMBER,
+            type: DataTypes.INTEGER,
         },
         turma: {
             type: DataTypes.STRING,

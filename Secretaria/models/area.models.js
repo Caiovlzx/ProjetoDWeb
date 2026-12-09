@@ -7,6 +7,8 @@ const Area = sequelize.define(
         nome: {
             type: DataTypes.STRING,
         },
+    },
+    {
         tableName: 'Area',
         timestamps: true
     }

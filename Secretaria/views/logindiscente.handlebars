@@ -1,32 +1,15 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <title>Login</title>
-</head>
-<body>
+<h1>Login</h1>
 
-    <h1>Login</h1>
+{{#if erro}}
+    <p role="alert">{{erro}}</p>
+{{/if}}
 
-    {{#if erro}}
-        <p role="alert">{{erro}}</p>
-    {{/if}}
+<form action="/login" method="POST">
+    <label for="identificador">Matrícula ou código do servidor:</label>
+    <input type="text" id="identificador" name="identificador" required>
 
-    <form action="/login" method="POST">
+    <label for="senha">Senha:</label>
+    <input type="password" id="senha" name="senha" required>
 
-        <label for="matricula">Matrícula:</label>
-        <input type="text" id="matricula" name="matricula" required>
-
-        <br>
-
-        <label for="senha">Senha:</label>
-        <input type="password" id="senha" name="senha" required>
-
-        <br>
-
-        <button type="submit">Entrar</button>
-
-    </form>
-
-</body>
-</html>
+    <button type="submit">Entrar</button>
+</form>

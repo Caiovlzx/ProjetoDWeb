@@ -10,6 +10,10 @@ const Duvidas = sequelize.define(
         duvida: {
             type: DataTypes.STRING,
         },
+        discenteId: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+        },
         resposta: {
             type: DataTypes.STRING,
             defaultValue:'Pendente'

@@ -11,6 +11,10 @@ const Solicitacao = sequelize.define(
         matricula: {
             type: DataTypes.STRING,
         },
+        discenteId: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+        },
 
         titulo: {
             type: DataTypes.STRING,

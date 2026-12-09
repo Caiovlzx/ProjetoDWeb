@@ -8,6 +8,13 @@
     <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
+    {{#if usuario}}
+    <nav class="container">
+        <form action="/logout" method="POST">
+            <button type="submit" class="outline">Sair</button>
+        </form>
+    </nav>
+    {{/if}}
     <main>
         {{{body}}}
     </main>
