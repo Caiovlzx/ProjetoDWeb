@@ -7,7 +7,13 @@ const Solicitacao = require('../models/solicitacao.models');
 
 const { discenteAutenticado } = require('../middlewares/auth');
 
-router.use('/discente', discenteAutenticado);
+router.use('/discente', (req, res, next) => {
+  if (req.path === '/create') {
+    return next();
+  }
+
+  discenteAutenticado(req, res, next);
+});
 
 router.get('/discente', (req, res) => {
   res.render('discente', { pageTitle: 'Página de Discente' });

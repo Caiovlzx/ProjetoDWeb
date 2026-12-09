@@ -1,3 +1,5 @@
+
+
 const sequelize = require('../config/bd');
 
 const Discente = require('./discente.models');
