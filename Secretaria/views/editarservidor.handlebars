@@ -13,6 +13,18 @@
             <label for="email">Email</label>
             <input type="email" id="email" name="email" value="{{servidor.email}}" required>
 
+            <fieldset>
+                <legend>Áreas de atuação</legend>
+                {{#each areas}}
+                    <label>
+                        <input type="checkbox" name="areas" value="{{id}}" {{#if selected}}checked{{/if}}>
+                        {{nome}}
+                    </label>
+                {{else}}
+                    <p>Nenhuma área cadastrada.</p>
+                {{/each}}
+            </fieldset>
+
             <label for="senha">Nova senha</label>
             <input type="password" id="senha" name="senha" minlength="6" placeholder="Deixe em branco para manter">
 

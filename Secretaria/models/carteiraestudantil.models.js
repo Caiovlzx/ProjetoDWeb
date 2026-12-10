@@ -13,7 +13,7 @@ const CarteiraEstudantil = sequelize.define(
         },
         discenteId: {
             type: DataTypes.INTEGER,
-            allowNull: false,
+            allowNull: true,
             unique: true,
         },
     },

@@ -2,9 +2,17 @@ require('dotenv').config();
 
 const express = require('express');
 const exphbs = require('express-handlebars');
+const path = require('path');
 const sequelize = require('./config/bd');
+sequelize.authenticate()
+    .then(() => {
+        console.log('Conectado ao Supabase!');
+    })
+    .catch((erro) => {
+        console.log('Erro na conexão:', erro);
+    });
 const app = express();
-const { Op } = require('sequelize');
+const { DataTypes, Op } = require('sequelize');
 const bcrypt = require('bcrypt');
 const Discente = require('./models/discente.models');
 const Solicitacao = require('./models/solicitacao.models');
@@ -20,7 +28,7 @@ const methodOverride = require('method-override');
 const session = require('express-session');
 const sessionStore = require('./config/bdSessao');
 const passport = require('./config/passport');
-const { servidorAutenticado } = require('./middlewares/auth');
+const { servidorAutenticado, servidorAutenticadoApi } = require('./middlewares/auth');
 
 app.use(express.static('public'));
 app.use(methodOverride('_method'));
@@ -64,8 +72,65 @@ app.use((req, res, next) => {
     next();
 });
 
+async function carregarCarteiras() {
+  const carteiras = await CarteiraEstudantil.findAll({
+    include: [{ model: Discente, as: 'discente', attributes: ['nome', 'matricula'] }],
+    order: [['numeroDeSerie', 'ASC']]
+  });
+
+  return carteiras.map(carteira => {
+    const dados = carteira.get({ plain: true });
+    return {
+      ...dados,
+      discenteNome: dados.discente
+        ? `${dados.discente.nome} - ${dados.discente.matricula}`
+        : 'Sem discente vinculado',
+      selected: false
+    };
+  });
+}
+
+async function carregarDiscentesSemCarteira() {
+  const carteirasAssociadas = await CarteiraEstudantil.findAll({
+    attributes: ['discenteId'],
+    where: { discenteId: { [Op.not]: null } },
+    raw: true
+  });
+  const idsAssociados = carteirasAssociadas.map(carteira => carteira.discenteId);
+  const where = idsAssociados.length
+    ? { id: { [Op.notIn]: idsAssociados } }
+    : {};
+
+  return Discente.findAll({
+    attributes: ['id', 'nome', 'matricula'],
+    where,
+    order: [['nome', 'ASC']],
+    raw: true
+  });
+}
+
 app.use('/', require('./routes/auth'));
 app.use('/', require('./routes/index'));
+
+app.get('/api/discentes', servidorAutenticadoApi, async (req, res) => {
+  try {
+    const discentes = await Discente.findAll({
+      attributes: ['id', 'nome', 'idade', 'matricula', 'email', 'curso'],
+      order: [['nome', 'ASC']],
+      raw: true
+    });
+    res.json(discentes);
+  } catch (erro) {
+    console.error('Erro ao listar discentes pela API:', erro);
+    res.status(500).json({ error: 'Erro ao carregar discentes' });
+  }
+});
+
+app.use(
+  '/react',
+  servidorAutenticado,
+  express.static(path.join(__dirname, 'react-app', 'dist'))
+);
 
 app.use([
   '/secretaria',
@@ -101,13 +166,31 @@ app.get('/secretaria', (req, res) => {
 
 // CRUD Discentes
 app.get('/discente/create', async (req, res) => {
-  res.render('cadastrardiscente', { pageTitle: 'Cadastrar Discente' });
+  try {
+    const [series, carteiras] = await Promise.all([
+      Serie.findAll({ order: [['ano', 'ASC'], ['turma', 'ASC']], raw: true }),
+      carregarCarteiras()
+    ]);
+    res.render('cadastrardiscente', { series, carteiras, pageTitle: 'Cadastrar Discente' });
+  } catch (erro) {
+    console.error('Erro ao carregar opções para cadastro de Discente:', erro);
+    res.status(500).send('Erro ao carregar opções para cadastro de Discente');
+  }
 });
 app.post('/discente/create', async (req, res) => {
    try{
-    const { nome, idade, email, matricula, curso, senha } = req.body;
+    const { nome, idade, email, matricula, curso, senha, serieId, carteiraEstudantilId } = req.body;
     const senhaHash = await bcrypt.hash(senha, 10);
-    await Discente.create({ nome, idade, email, matricula, curso, senha: senhaHash });
+    const discente = await Discente.create({
+      nome, idade, email, matricula, curso, senha: senhaHash,
+      serieId: serieId || null
+    });
+    if (carteiraEstudantilId) {
+      const carteira = await CarteiraEstudantil.findByPk(carteiraEstudantilId);
+      if (!carteira) return res.status(404).send('Carteira estudantil não encontrada');
+      carteira.discenteId = discente.id;
+      await carteira.save();
+    }
     res.redirect('/listardiscentes');
    } catch (erro) {
     console.error('Erro ao criar Discente:', erro);
@@ -129,9 +212,19 @@ app.get(
     '/discenteedit/:id', async (req, res) =>{
       try {
         const id = req.params.id;
-        const discente = await Discente.findByPk(id, {raw:true});
+        const discente = await Discente.findByPk(id, { raw: true });
+        if (!discente) return res.status(404).send('Discente não encontrado');
+        const [series, carteiraAtual, carteiras] = await Promise.all([
+          Serie.findAll({ order: [['ano', 'ASC'], ['turma', 'ASC']], raw: true }),
+          CarteiraEstudantil.findOne({ where: { discenteId: id }, raw: true }),
+          carregarCarteiras()
+        ]);
+        if (carteiraAtual) {
+          const selecionada = carteiras.find(carteira => String(carteira.id) === String(carteiraAtual.id));
+          if (selecionada) selecionada.selected = true;
+        }
 
-        res.render('editardiscente', { discente, pageTitle: 'Editar Discente' });
+        res.render('editardiscente', { discente, series, carteiras, pageTitle: 'Editar Discente' });
     } catch (erro) {
         console.error('Erro ao atualizar Discente:', erro);
         res.status(500).send('Erro ao atualizar Discente');
@@ -147,18 +240,38 @@ app.put(
         const email = req.body.email;
         const curso = req.body.curso;
         const senha = req.body.senha;
+        const serieId = req.body.serieId;
+        const carteiraEstudantilId = req.body.carteiraEstudantilId;
 
         const discente = await Discente.findByPk(id);
+        if (!discente) return res.status(404).send('Discente não encontrado');
+        const carteiraSelecionada = carteiraEstudantilId
+          ? await CarteiraEstudantil.findByPk(carteiraEstudantilId)
+          : null;
+        if (carteiraEstudantilId && !carteiraSelecionada) {
+          return res.status(404).send('Carteira estudantil não encontrada');
+        }
+        const carteiraAtual = await CarteiraEstudantil.findOne({ where: { discenteId: id } });
 
         discente.nome = nome;
         discente.idade = idade;
         discente.matricula = matricula;
         discente.email = email;
         discente.curso = curso;
+        discente.serieId = serieId || null;
         if (senha) {
           discente.senha = await bcrypt.hash(senha, 10);
         }
         await discente.save();
+
+        if (carteiraAtual && (!carteiraSelecionada || carteiraAtual.id !== carteiraSelecionada.id)) {
+          carteiraAtual.discenteId = null;
+          await carteiraAtual.save();
+        }
+        if (carteiraSelecionada) {
+          carteiraSelecionada.discenteId = discente.id;
+          await carteiraSelecionada.save();
+        }
 
         res.redirect('/listardiscentes');
     } catch (erro) {
@@ -168,19 +281,34 @@ app.put(
 );
 
 app.delete('/discentedele/:id', async(req,res) =>{
+  let transaction;
   try {
     const id = req.params.id;
-    const discente = await Discente.findByPk(id);
-    if (!discente) return res.status(404).send('Discente não encontrado');
-    await discente.destroy();
-    res.redirect('/listardiscentes')
-    } catch (erro) {
-      console.error('Erro ao deletar Discente:', erro);
-      res.status(500).send('Erro ao deletar Discente');
+    transaction = await sequelize.transaction();
+    const discente = await Discente.findByPk(id, { transaction });
+    if (!discente) {
+      await transaction.rollback();
+      return res.status(404).send('Discente não encontrado');
+    }
+
+    await Duvidas.destroy({ where: { discenteId: id }, transaction });
+    await Solicitacao.destroy({ where: { discenteId: id }, transaction });
+    await CarteiraEstudantil.update(
+      { discenteId: null },
+      { where: { discenteId: id }, transaction }
+    );
+    await discente.destroy({ transaction });
+    await transaction.commit();
+
+    res.redirect('/listardiscentes');
+  } catch (erro) {
+    if (transaction && !transaction.finished) {
+      await transaction.rollback();
+    }
+    console.error('Erro ao deletar Discente:', erro);
+    res.status(500).send('Erro ao deletar Discente');
   }}
 );
-
-
 
 //CRUD Solicitações
 app.get('/secretaria/listarslc', async (req, res) => {
@@ -272,13 +400,21 @@ app.put('/secretaria/reponderduvidas/:id', async (req, res) => {
 
 // CRUD Servidor
 app.get('/servidor/create', async (req, res) => {
-  res.render('cadastrarservidor', { pageTitle: 'Cadastrar Servidor' });
+  try {
+    const areas = await Area.findAll({ order: [['nome', 'ASC']], raw: true });
+    res.render('cadastrarservidor', { areas, pageTitle: 'Cadastrar Servidor' });
+  } catch (erro) {
+    console.error('Erro ao carregar áreas para cadastro de Servidor:', erro);
+    res.status(500).send('Erro ao carregar áreas para cadastro de Servidor');
+  }
 });
 app.post('/servidor/create', async (req, res) => {
    try{
     const { nome, idade, email, codigo, senha } = req.body;
     const senhaHash = await bcrypt.hash(senha, 10);
-    await Servidor.create({ nome, idade, email, codigo, senha: senhaHash });
+    const areasSelecionadas = [].concat(req.body.areas || []).filter(Boolean);
+    const servidor = await Servidor.create({ nome, idade, email, codigo, senha: senhaHash });
+    await servidor.setAreas(areasSelecionadas);
     res.redirect('/listarservidor');
    } catch (erro) {
     console.error('Erro ao criar Servidor:', erro);
@@ -300,9 +436,16 @@ app.get(
     '/servidoredit/:id', async (req, res) =>{
       try {
         const id = req.params.id;
-        const servidor = await Servidor.findByPk(id, {raw:true});
+        const servidorEncontrado = await Servidor.findByPk(id, {
+          include: [{ model: Area, as: 'areas' }]
+        });
+        if (!servidorEncontrado) return res.status(404).send('Servidor não encontrado');
+        const servidor = servidorEncontrado.get({ plain: true });
+        const areasSelecionadas = new Set(servidor.areas.map(area => String(area.id)));
+        const areas = (await Area.findAll({ order: [['nome', 'ASC']], raw: true }))
+          .map(area => ({ ...area, selected: areasSelecionadas.has(String(area.id)) }));
 
-        res.render('editarservidor', { servidor, pageTitle: 'Editar Servidor' });
+        res.render('editarservidor', { servidor, areas, pageTitle: 'Editar Servidor' });
     } catch (erro) {
         console.error('Erro ao atualizar Servidor:', erro);
         res.status(500).send('Erro ao atualizar Servidor');
@@ -312,13 +455,15 @@ app.put(
     '/servidoredit/:id', async(req, res) => {
       try {
         const id = req.params.id;
-        const nome = req.body.nome;
+        const nome = req.body.nome; 
         const idade = req.body.idade;
         const codigo = req.body.codigo;
         const email = req.body.email;
         const senha = req.body.senha;
+        const areasSelecionadas = [].concat(req.body.areas || []).filter(Boolean);
 
         const servidor = await Servidor.findByPk(id);
+        if (!servidor) return res.status(404).send('Servidor não encontrado');
 
         servidor.nome = nome;
         servidor.idade = idade;
@@ -328,6 +473,7 @@ app.put(
           servidor.senha = await bcrypt.hash(senha, 10);
         }
         await servidor.save();
+        await servidor.setAreas(areasSelecionadas);
 
         res.redirect('/listarservidor');
     } catch (erro) {
@@ -496,7 +642,7 @@ app.delete('/areadele/:id', async(req,res) =>{
 // CRUD carteiraEstudantil
 app.get('/cartest/create', async (req, res) => {
   try {
-    const discentes = await Discente.findAll({ attributes: ['id', 'nome', 'matricula'], raw: true });
+    const discentes = await carregarDiscentesSemCarteira();
     res.render('cadastrarcartest', { discentes, pageTitle: 'Cadastrar carteira estudantil' });
   } catch (erro) {
     console.error('Erro ao carregar discentes para carteira:', erro);
@@ -504,12 +650,30 @@ app.get('/cartest/create', async (req, res) => {
   }
 });
 app.post('/cartest/create', async (req, res) => {
-   try{
+   try {
     const { numeroDeSerie, anoDeEmissao, discenteId } = req.body;
+
+    if (!numeroDeSerie || !anoDeEmissao || !discenteId) {
+      return res.status(400).send('Número de série, ano de emissão e discente são obrigatórios');
+    }
+
+    const discente = await Discente.findByPk(discenteId);
+    if (!discente) {
+      return res.status(404).send('Discente não encontrado');
+    }
+
+    const carteiraExistente = await CarteiraEstudantil.findOne({ where: { discenteId } });
+    if (carteiraExistente) {
+      return res.status(409).send('Este discente já possui uma carteira estudantil');
+    }
+
     await CarteiraEstudantil.create({ numeroDeSerie, anoDeEmissao, discenteId });
     res.redirect('/secretaria');
    } catch (erro) {
     console.error('Erro ao criar carteira estudantil:', erro);
+    if (erro.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).send('Número de série já cadastrado ou discente já possui uma carteira');
+    }
     res.status(500).send('Erro ao criar carteira estudantil');
    }
 });
@@ -576,17 +740,32 @@ app.delete('/cartestdele/:id', async(req,res) =>{
 );
 
 async function conectarBD() {
-  try {
-    await sequelize.sync();
-    console.log('Conexão com o banco de dados estabelecida com sucesso!');
-  } catch (erro) {
-    console.error('Erro ao conectar:', erro);
+  await sequelize.sync();
+  const queryInterface = sequelize.getQueryInterface();
+  const colunasDiscente = await queryInterface.describeTable('Discentes');
+  if (!colunasDiscente.serieId) {
+    await queryInterface.addColumn('Discentes', 'serieId', {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: { model: 'Serie', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL'
+    });
   }
-};
 
-conectarBD();
+  const colunasCarteira = await queryInterface.describeTable('CarteiraEstudantil');
+  if (colunasCarteira.discenteId.allowNull === false) {
+    await queryInterface.sequelize.query(
+      'ALTER TABLE "CarteiraEstudantil" ALTER COLUMN "discenteId" DROP NOT NULL'
+    );
+  }
 
-app.listen(
-    3000,
-    () => console.log('Servidor em execução')
-);
+  console.log('Conexão com o banco de dados estabelecida com sucesso!');
+}
+
+conectarBD()
+  .then(() => app.listen(3000, () => console.log('Servidor em execução')))
+  .catch(erro => {
+    console.error('Erro ao conectar:', erro);
+    process.exitCode = 1;
+  });

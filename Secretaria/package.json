@@ -10,6 +10,8 @@
     "method-override": "^3.0.0",
     "passport": "^0.7.0",
     "passport-local": "^1.0.0",
+    "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
     "sequelize": "^6.37.8",
     "sqlite3": "^6.0.1"
   },
@@ -18,6 +20,9 @@
   "description": "",
   "main": "app.js",
   "scripts": {
+    "start": "node app.js",
+    "setup:react": "npm --prefix react-app install && npm --prefix react-app run build",
+    "build:react": "npm --prefix react-app run build",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

@@ -16,6 +16,22 @@
             <label for="curso">Curso</label>
             <input type="text" id="curso" name="curso" value="{{discente.curso}}" required>
 
+            <label for="serieId">Série</label>
+            <select id="serieId" name="serieId">
+                <option value="">Sem série</option>
+                {{#each series}}
+                    <option value="{{id}}" {{#if_eq id ../discente.serieId}}selected{{/if_eq}}>{{ano}} - {{turma}}</option>
+                {{/each}}
+            </select>
+
+            <label for="carteiraEstudantilId">Carteira estudantil</label>
+            <select id="carteiraEstudantilId" name="carteiraEstudantilId">
+                <option value="">Sem carteira estudantil</option>
+                {{#each carteiras}}
+                    <option value="{{id}}" {{#if selected}}selected{{/if}}>{{numeroDeSerie}} ({{anoDeEmissao}}) - {{discenteNome}}</option>
+                {{/each}}
+            </select>
+
             <label for="senha">Senha</label>
             <input type="password" id="senha" name="senha" autocomplete="new-password" placeholder="Deixe vazio para manter a senha atual">
 

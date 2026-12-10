@@ -20,6 +20,10 @@ const Discente = sequelize.define(
         curso: {
             type: DataTypes.STRING,
         },
+        serieId: {
+            type: DataTypes.INTEGER,
+            allowNull: true,
+        },
         senha: {
             type: DataTypes.STRING,
             allowNull: false,

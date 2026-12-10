@@ -41,9 +41,22 @@ function servidorAutenticado(req, res, next) {
     next();
 }
 
+function servidorAutenticadoApi(req, res, next) {
+    if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: 'É necessário entrar como servidor.' });
+    }
+
+    if (req.user.tipo !== 'servidor') {
+        return res.status(403).json({ error: 'Acesso restrito à secretaria.' });
+    }
+
+    next();
+}
+
 module.exports = {
     autenticado,
     naoAutenticado,
     discenteAutenticado,
-    servidorAutenticado
+    servidorAutenticado,
+    servidorAutenticadoApi
 };

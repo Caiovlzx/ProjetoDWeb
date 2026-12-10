@@ -1,7 +1,5 @@
 
 
-const sequelize = require('../config/bd');
-
 const Discente = require('./discente.models');
 const Duvidas = require('./duvidas.models');
 const Servidor = require('./servidor.models');
@@ -9,6 +7,7 @@ const Solicitacao = require('./solicitacao.models');
 const Serie = require('./serie.models');
 const Area = require('./area.models');
 const CarteiraEstudantil = require('./carteiraestudantil.models');
+const ServidorArea = require('./servidorarea.models');
 
 // 1-N
 Discente.hasMany(Duvidas, {
@@ -35,14 +34,16 @@ Solicitacao.belongsTo(Discente, {
 
 // N-N
 Servidor.belongsToMany(Area, {
-  through: 'ServidorArea',
+  through: ServidorArea,
   foreignKey: 'servidorId',
+  otherKey: 'areaId',
   as: 'areas'
 });
 
 Area.belongsToMany(Servidor, {
-  through: 'ServidorArea',
+  through: ServidorArea,
   foreignKey: 'areaId',
+  otherKey: 'servidorId',
   as: 'servidores'
 });
 
@@ -50,6 +51,11 @@ Area.belongsToMany(Servidor, {
 Discente.hasOne(CarteiraEstudantil, {
   foreignKey: 'discenteId',
   as: 'carteiraEstudantil'
+});
+
+Discente.belongsTo(Serie, {
+  foreignKey: 'serieId',
+  as: 'serie'
 });
 
 CarteiraEstudantil.belongsTo(Discente, {
